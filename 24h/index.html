@@ -92,8 +92,8 @@
 <script>
 "use strict";
 const WORKER_PROD = "https://lh-logs.superhero76.workers.dev";
+let WORKER = WORKER_PROD + "/24h/";
 
-const WORKER = (window.__worker || WORKER_PROD) + "/24h/";
 const CLE = "h24.v1", HEURE = 3600000, CRENEAU = 5 * 60000;
 const $ = id => document.getElementById(id);
 const deux = n => String(n).padStart(2, "0");
@@ -235,7 +235,9 @@ async function verifier(ev) {
     r.className = "ok";
     dessinerGrille();
   } else {
-    r.textContent = statut === 200 ? "Ce n'est pas la bonne réponse." : "Vérification impossible pour l'instant, réessayez.";
+    r.textContent = statut === 200 ? "Ce n'est pas la bonne réponse."
+      : statut === 429 ? "Trop d'essais pour ce message : nouvel essai possible à " + d.heure_reprise + " h 00."
+      : "Vérification impossible pour l'instant, réessayez.";
     r.className = "non";
   }
 }
@@ -249,6 +251,9 @@ async function accesFinal() {
     $("f-corps").innerHTML = d.html;
     $("f-certitude").textContent = d.certitude;
     r.textContent = "";
+  } else if (statut === 429) {
+    r.textContent = "Trop d'essais : nouvel essai possible à " + d.heure_reprise + " h 00.";
+    r.className = "non";
   } else if (statut === 403) {
     r.textContent = "Accès refusé : " + [...(d.manquent || []).map(H => H + " h manquant"), ...(d.fausses || []).map(H => H + " h faux")].join(", ") + ".";
     r.className = "non";
