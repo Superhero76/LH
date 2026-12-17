@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#04121a">
+<link rel="icon" href="data:,">
+<title>LH 2050 – 24h chrono</title>
+<style>
+  @font-face { font-family: "Terminal"; src: url("polices/share-tech-mono-latin-400-normal.woff") format("woff"); font-display: swap; }
+  :root { --fond: #04121a; --panneau: #06202b; --ligne: #1b5361; --texte: #c9f6fb; --pale: #8fc3cb; --cyan: #5af5ff; --ambre: #ffc24a; --rouge: #ff6b5e; }
+  * { box-sizing: border-box; }
+  html { background: var(--fond); }
+  body { margin: 0 auto; max-width: 640px; padding: max(12px, env(safe-area-inset-top)) 12px max(48px, env(safe-area-inset-bottom)); background: var(--fond); color: var(--texte);
+    font: 17px/1.45 "Terminal", ui-monospace, Menlo, Consolas, monospace; }
+  header { border: 2px solid var(--cyan); padding: 10px 12px 12px; margin-bottom: 14px; text-align: center; }
+  h1 { margin: 0; font-size: 20px; font-weight: 400; color: var(--cyan); letter-spacing: .04em; text-align: left; }
+  #horloge { font-size: 52px; color: var(--ambre); letter-spacing: .04em; font-variant-numeric: tabular-nums; margin: 10px 0 0; line-height: 1.1; }
+  #fuseau { color: var(--pale); font-size: 15px; }
+  #statut { min-height: 1.45em; margin-top: 8px; color: var(--pale); }
+  #statut.ouvert { color: var(--cyan); }
+  #recit { margin: 0 0 14px; }
+  #recit p { margin: 0 0 10px; }
+  .panne { color: var(--rouge); }
+  button { font: inherit; min-height: 46px; padding: 8px 14px; color: var(--cyan); background: var(--fond); border: 2px solid var(--cyan); border-radius: 0; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #capturer { width: 100%; padding: 14px; font-size: 19px; }
+  #capturer:not(:disabled) { color: var(--fond); background: var(--cyan); }
+  #grille { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 16px 0; }
+  #grille button { padding: 8px 0; font-variant-numeric: tabular-nums; color: var(--pale); border-color: var(--ligne); border-width: 1px; }
+  #grille button:disabled { opacity: .45; }
+  #grille .capture { border-color: var(--ambre); color: var(--ambre); }
+  #grille .resolu { border-color: var(--cyan); color: var(--cyan); }
+  section, details { background: var(--panneau); border: 2px solid var(--ligne); padding: 12px; margin: 0 0 14px; }
+  #lecteur { border-color: var(--cyan); }
+  #l-entete { color: var(--pale); font-size: 15px; }
+  #l-titre { font-size: 20px; color: var(--cyan); margin: 2px 0 10px; }
+  #l-corps img { max-width: 100%; height: auto; }
+  #l-corps pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  #l-regle, #f-certitude { color: var(--ambre); }
+  p { margin: 0 0 10px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  input, textarea { font: inherit; color: #fff; background: #000; border: 2px solid var(--cyan); border-radius: 0; padding: 8px 10px; min-height: 46px; flex: 1 1 200px; min-width: 0; width: 100%; }
+  #l-reponse { text-transform: uppercase; letter-spacing: .06em; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--ambre); outline-offset: 2px; }
+  .ok { color: var(--cyan); } .non { color: var(--rouge); }
+  summary { cursor: pointer; color: var(--ambre); }
+  details[open] summary { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CELLULE CYBER · LH&nbsp;2050</h1>
+  <div id="horloge">--:--:--</div>
+  <div id="fuseau">heure de Paris</div>
+  <div id="statut" role="status">Connexion au canal…</div>
+</header>
+<main>
+  <div id="recit">
+    <p>Le Havre est sous cyberattaque : <span class="panne">la réalité augmentée est en panne</span> dans toute la ville.</p>
+    <p>Le pirate émet un message au début de chaque heure. Le canal ne reste ouvert que cinq minutes : interceptez le message, décodez-le, notez la variable qu'il livre.</p>
+  </div>
+  <button id="capturer" type="button" disabled>Intercepter le message</button>
+  <div id="grille" aria-label="Messages des 24 heures"></div>
+
+  <section id="lecteur" hidden>
+    <div id="l-entete"></div>
+    <div id="l-titre"></div>
+    <div id="l-corps"></div>
+    <p id="l-regle"></p>
+    <form id="l-form"><input id="l-reponse" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Réponse"><button>Vérifier</button></form>
+    <p id="l-retour" role="status"></p>
+    <button id="l-fermer" type="button">Fermer</button>
+  </section>
+
+  <section id="final" hidden>
+    <button id="f-ouvrir" type="button">Accès final</button>
+    <div id="f-corps"></div>
+    <p id="f-certitude"></p>
+    <p id="f-retour" role="status"></p>
+  </section>
+
+  <details id="sauvegarde">
+    <summary>Sauvegarde de la progression</summary>
+    <p>Ce code permet de reprendre sur un autre appareil ou après avoir vidé le navigateur.</p>
+    <textarea id="s-code" rows="3" spellcheck="false"></textarea>
+    <p><button id="s-exporter" type="button">Afficher mon code</button> <button id="s-importer" type="button">Importer ce code</button></p>
+    <p id="s-retour" role="status"></p>
+  </details>
+</main>
+<script>
+"use strict";
+const WORKER_PROD = "https://lh-logs.superhero76.workers.dev";
+
+const WORKER = (window.__worker || WORKER_PROD) + "/24h/";
+const CLE = "h24.v1", HEURE = 3600000, CRENEAU = 5 * 60000;
+const $ = id => document.getElementById(id);
+const deux = n => String(n).padStart(2, "0");
+const PARIS = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+
+let decalage = 0, synchro = false, dernierOuvert = null, derniereSynchro = 0, lu = null;
+
+function neuf() {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return { id: [...b].map(x => x.toString(16).padStart(2, "0")).join(""), recus: {}, reponses: {}, pages: {} };
+}
+function charger() {
+  try {
+    const s = JSON.parse(localStorage.getItem(CLE));
+    if (s && /^[0-9a-f]{32}$/.test(s.id)) return { id: s.id, recus: s.recus || {}, reponses: s.reponses || {}, pages: s.pages || {} };
+  } catch (e) {   }
+  return neuf();
+}
+let J = charger();
+function sauver() { try { localStorage.setItem(CLE, JSON.stringify(J)); } catch (e) {   } }
+sauver();
+
+async function appel(route, corps) {
+  const opt = corps ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) } : { cache: "no-store" };
+  try {
+    const r = await fetch(WORKER + route, opt);
+    let d = {};
+    try { d = await r.json(); } catch (e) {   }
+    return { statut: r.status, d };
+  } catch (e) { return { statut: 0, d: {} }; }
+}
+
+async function synchroniser() {
+  derniereSynchro = Date.now();
+  const t0 = Date.now(), { statut, d } = await appel("etat"), t1 = Date.now();
+  synchro = statut === 200 && Number.isFinite(d.maintenant);
+  if (synchro) decalage = d.maintenant - (t0 + t1) / 2;
+  tic();
+}
+
+const maintenant = () => Date.now() + decalage;
+function partsParis(ms) { const o = {}; for (const p of PARIS.formatToParts(new Date(ms))) o[p.type] = p.value; return o; }
+function duree(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return (s >= 3600 ? deux(Math.floor(s / 3600)) + ":" : "") + deux(Math.floor(s / 60) % 60) + ":" + deux(s % 60); }
+
+function tic() {
+  const bouton = $("capturer"), statut = $("statut");
+  if (!synchro) {
+    $("horloge").textContent = "--:--:--";
+    statut.textContent = "Canal indisponible. Nouvelle tentative dans une minute.";
+    statut.className = "";
+    bouton.disabled = true;
+    if (Date.now() - derniereSynchro > 60000) synchroniser();
+    return;
+  }
+  const t = maintenant(), p = partsParis(t), debut = Math.floor(t / HEURE) * HEURE;
+  const ouvert = t - debut < CRENEAU, H = Number(p.hour) % 24;
+  $("horloge").textContent = p.hour + ":" + p.minute + ":" + p.second;
+  if (ouvert) {
+    statut.textContent = "Canal ouvert · message de " + H + " h · fermeture dans " + duree(debut + CRENEAU - t);
+    statut.className = "ouvert";
+    bouton.disabled = !!J.recus[H];
+    bouton.textContent = J.recus[H] ? "Message de " + H + " h intercepté" : "Intercepter le message de " + H + " h";
+  } else {
+    const suivante = (H + 1) % 24;
+    statut.textContent = "Prochain message : " + suivante + " h 00 dans " + duree(debut + HEURE - t);
+    statut.className = "";
+    bouton.disabled = true;
+    bouton.textContent = "Intercepter le message";
+  }
+  if (ouvert !== dernierOuvert || Date.now() - derniereSynchro > 60000) { dernierOuvert = ouvert; if (Date.now() - derniereSynchro > 2000) synchroniser(); }
+}
+
+function dessinerGrille() {
+  const g = $("grille");
+  g.textContent = "";
+  for (let H = 0; H < 24; H++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.heure = H;
+    const fait = J.reponses[H] !== undefined, pris = !!J.recus[H];
+    b.className = fait ? "resolu" : pris ? "capture" : "";
+    b.textContent = deux(H) + " h" + (fait ? " ✓" : "");
+    b.disabled = !pris;
+    b.setAttribute("aria-label", "Message de " + H + " h" + (fait ? ", résolu" : pris ? ", intercepté" : ", pas encore intercepté"));
+    b.addEventListener("click", () => ouvrir(H));
+    g.appendChild(b);
+  }
+  const n = Object.keys(J.reponses).length;
+  $("final").hidden = n < 24;
+}
+
+async function capturer() {
+  $("capturer").disabled = true;
+  const { statut, d } = await appel("capture", { id: J.id });
+  if (statut === 200 && d.page) {
+    J.recus[d.heure] = d.recu;
+    J.pages[d.heure] = d.page;
+    sauver();
+    dessinerGrille();
+    ouvrir(d.heure);
+  } else {
+    $("statut").textContent = statut === 403 ? "Trop tard : le créneau vient de se fermer." : "Canal indisponible, réessayez.";
+    synchroniser();
+  }
+}
+
+async function ouvrir(H) {
+  lu = H;
+  const l = $("lecteur");
+  l.hidden = false;
+  $("l-retour").textContent = "";
+  if (!J.pages[H]) {
+    $("l-titre").textContent = "Chargement…";
+    const { statut, d } = await appel("page", { id: J.id, heure: H, recu: J.recus[H] });
+    if (statut !== 200 || !d.page) { $("l-titre").textContent = "Message illisible pour l'instant, réessayez."; return; }
+    J.pages[H] = d.page;
+    sauver();
+  }
+  const page = J.pages[H];
+  $("l-entete").textContent = "Message de " + deux(H) + " h 00";
+  $("l-titre").textContent = page.titre;
+  $("l-corps").innerHTML = page.html;
+  $("l-regle").textContent = page.regle;
+  $("l-reponse").value = J.reponses[H] || "";
+  l.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function verifier(ev) {
+  ev.preventDefault();
+  const H = lu, val = $("l-reponse").value.trim();
+  if (H === null || !val) return;
+  const { statut, d } = await appel("verifier", { id: J.id, heure: H, recu: J.recus[H], reponse: val });
+  const r = $("l-retour");
+  if (statut === 200 && d.ok) {
+    J.reponses[H] = val;
+    sauver();
+    r.textContent = "Réponse juste. Notez la variable de cette heure.";
+    r.className = "ok";
+    dessinerGrille();
+  } else {
+    r.textContent = statut === 200 ? "Ce n'est pas la bonne réponse." : "Vérification impossible pour l'instant, réessayez.";
+    r.className = "non";
+  }
+}
+
+const tableau = o => Array.from({ length: 24 }, (_, H) => o[H] ?? null);
+
+async function accesFinal() {
+  const { statut, d } = await appel("final", { id: J.id, recus: tableau(J.recus), reponses: tableau(J.reponses) });
+  const r = $("f-retour");
+  if (statut === 200 && d.ok) {
+    $("f-corps").innerHTML = d.html;
+    $("f-certitude").textContent = d.certitude;
+    r.textContent = "";
+  } else if (statut === 403) {
+    r.textContent = "Accès refusé : " + [...(d.manquent || []).map(H => H + " h manquant"), ...(d.fausses || []).map(H => H + " h faux")].join(", ") + ".";
+    r.className = "non";
+  } else { r.textContent = "Canal indisponible, réessayez."; r.className = "non"; }
+}
+
+function exporter() {
+  const brut = JSON.stringify({ i: J.id, r: J.recus, a: J.reponses });
+  $("s-code").value = "H24-" + btoa(unescape(encodeURIComponent(brut))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  $("s-retour").textContent = "Copiez ce code et gardez-le.";
+}
+function importer() {
+  const r = $("s-retour");
+  try {
+    const c = $("s-code").value.trim().replace(/^H24-/, "").replace(/-/g, "+").replace(/_/g, "/");
+    const o = JSON.parse(decodeURIComponent(escape(atob(c))));
+    if (!/^[0-9a-f]{32}$/.test(o.i) || typeof o.r !== "object" || typeof o.a !== "object") throw new Error("code");
+    J = { id: o.i, recus: o.r || {}, reponses: o.a || {}, pages: {} };
+    sauver();
+    dessinerGrille();
+    $("lecteur").hidden = true;
+    r.textContent = "Progression importée : " + Object.keys(J.recus).length + " message(s) intercepté(s).";
+  } catch (e) { r.textContent = "Code illisible."; }
+}
+
+$("capturer").addEventListener("click", capturer);
+$("l-form").addEventListener("submit", verifier);
+$("l-fermer").addEventListener("click", () => { $("lecteur").hidden = true; lu = null; });
+$("f-ouvrir").addEventListener("click", accesFinal);
+$("s-exporter").addEventListener("click", exporter);
+$("s-importer").addEventListener("click", importer);
+
+dessinerGrille();
+synchroniser();
+setInterval(tic, 250);
+</script>
+</body>
+</html>
